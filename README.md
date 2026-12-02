@@ -42,7 +42,7 @@ The project explores face verification in situations where users may or may not 
 ## 📁 Project Structure
 
 ```text
-maskaware/
+MaskAware/
 │
 ├── app.py
 ├── face_engine.py
@@ -52,7 +52,7 @@ maskaware/
 ├── README.md
 │
 ├── data/
-│   └── maskaware.db
+│   └── maskaware.db   (created automatically; not committed)
 │
 └── models/
 ```
@@ -62,8 +62,8 @@ maskaware/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/maskaware.git
-cd maskaware
+git clone https://github.com/abeki-ml/MaskAware.git
+cd MaskAware
 ```
 
 ### 2. Create a virtual environment
