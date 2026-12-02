@@ -1,11 +1,14 @@
 
 import sqlite3
 import numpy as np
+import os
 
 DB_NAME = "data/maskaware.db"
 
 
 def create_table():
+    os.makedirs("data", exist_ok=True)
+
     conn = sqlite3.connect(DB_NAME)
 
     conn.execute("""

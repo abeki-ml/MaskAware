@@ -6,6 +6,11 @@ import numpy as np
 from face_engine import FaceEngine
 from database import create_table, register_user, get_users
 
+
+# -----------------------------
+# PAGE CONFIGURATION
+# -----------------------------
+
 st.set_page_config(
     page_title="MaskAware",
     page_icon="🔐",
@@ -13,7 +18,13 @@ st.set_page_config(
 )
 
 st.title("🔐 MaskAware")
-st.caption("Mask-friendly AI Face Verification")
+st.subheader("AI-Powered Face Verification")
+st.caption("Verify identities with or without a face mask.")
+
+
+# -----------------------------
+# LOAD DATABASE AND AI MODEL
+# -----------------------------
 
 create_table()
 
@@ -25,98 +36,218 @@ def load_engine():
 
 engine = load_engine()
 
-tab1, tab2 = st.tabs(["Register", "Verify"])
 
+# -----------------------------
+# IMAGE PROCESSING
+# -----------------------------
 
 def process_image(uploaded_file):
-    image_bytes = np.asarray(
-        bytearray(uploaded_file.read()),
+
+    image_bytes = np.frombuffer(
+        uploaded_file.getvalue(),
         dtype=np.uint8
     )
 
-    image = cv2.imdecode(image_bytes, cv2.IMREAD_COLOR)
+    image = cv2.imdecode(
+        image_bytes,
+        cv2.IMREAD_COLOR
+    )
 
     if image is None:
-        raise ValueError("Invalid image")
+        raise ValueError("Unable to read image.")
 
     return image
 
 
-with tab1:
+# -----------------------------
+# TABS
+# -----------------------------
 
-    st.subheader("Register your face")
+register_tab, verify_tab = st.tabs([
+    "📝 Register",
+    "🔍 Verify"
+])
 
-    name = st.text_input("Your name")
 
-    registration_image = st.camera_input(
-        "Take your registration photo"
+# ==========================================
+# REGISTRATION
+# ==========================================
+
+with register_tab:
+
+    st.header("Register your face")
+
+    name = st.text_input(
+        "Enter your full name"
     )
 
-    if registration_image and st.button("Register Face"):
-
-        try:
-            image = process_image(registration_image)
-            embedding = engine.get_embedding(image)
-
-            if not name.strip():
-                st.error("Please enter your name")
-            else:
-                register_user(name.strip(), embedding)
-                st.success("Registration successful!")
-
-        except Exception as e:
-            st.error(str(e))
-
-
-with tab2:
-
-    st.subheader("Verify your identity")
-
-    verification_image = st.camera_input(
-        "Take a verification photo (mask allowed)"
+    st.write(
+        "Take a clear picture of your face. "
+        "You do not need to wear a mask."
     )
 
-    threshold = st.slider(
-        "Verification threshold",
-        min_value=0.1,
-        max_value=0.9,
-        value=0.45,
-        step=0.01
+    registration_photo = st.camera_input(
+        "Capture registration photo",
+        key="registration_camera"
     )
 
-    if verification_image and st.button("Verify Identity"):
+    if st.button(
+        "Register Face",
+        use_container_width=True
+    ):
 
-        try:
-            image = process_image(verification_image)
-            new_embedding = engine.get_embedding(image)
+        if not name.strip():
 
-            users = get_users()
+            st.error("Please enter your name.")
 
-            if not users:
-                st.warning("No registered users found.")
+        elif registration_photo is None:
 
-            else:
-                scores = []
+            st.error("Please capture your face.")
 
-                for user in users:
-                    score = engine.compare_faces(
-                        new_embedding,
-                        user["embedding"]
-                    )
+        else:
 
-                    scores.append((score, user["name"]))
+            try:
 
-                best_score, best_name = max(scores)
-
-                st.metric(
-                    "Similarity score",
-                    f"{best_score:.4f}"
+                image = process_image(
+                    registration_photo
                 )
 
-                if best_score >= threshold:
-                    st.success(f"Identity verified: {best_name}")
-                else:
-                    st.error("Identity not verified.")
+                # Generate original and synthetic-mask embeddings
+                embeddings = engine.get_registration_embeddings(
+                    image
+                )
 
-        except Exception as e:
-            st.error(str(e))
+                # Store both embeddings
+                for embedding in embeddings:
+
+                    register_user(
+                        name.strip(),
+                        embedding
+                    )
+
+                st.success(
+                    f"{name} registered successfully!"
+                )
+
+                
+
+            except Exception as e:
+
+                st.error(
+                    f"Registration failed: {str(e)}"
+                )
+
+
+# ==========================================
+# FACE VERIFICATION
+# ==========================================
+
+with verify_tab:
+
+    st.header("Verify your identity")
+
+    st.write(
+        "Capture your face. You can wear a face mask."
+    )
+
+    verification_photo = st.camera_input(
+        "Capture verification photo",
+        key="verification_camera"
+    )
+
+    threshold = 0.45
+
+    if st.button(
+        "Verify Identity",
+        use_container_width=True
+    ):
+
+        if verification_photo is None:
+
+            st.error("Please capture a verification photo.")
+
+        else:
+
+            try:
+
+                image = process_image(
+                    verification_photo
+                )
+
+                # Extract embedding from the new face
+                new_embedding = engine.get_embedding(
+                    image
+                )
+
+                users = get_users()
+
+                if not users:
+
+                    st.warning(
+                        "No registered users found."
+                    )
+
+                else:
+
+                    best_matches = {}
+
+                    # Compare against every stored template
+                    for user in users:
+
+                        score = engine.compare_faces(
+                            new_embedding,
+                            user["embedding"]
+                        )
+
+                        username = user["name"]
+
+                        if (
+                            username not in best_matches
+                            or score > best_matches[username]
+                        ):
+
+                            best_matches[username] = score
+
+                    # Find the strongest matching identity
+                    best_name = max(
+                        best_matches,
+                        key=best_matches.get
+                    )
+
+                    best_score = best_matches[best_name]
+
+                    st.divider()
+
+                    st.metric(
+                        "Similarity Score",
+                        f"{best_score:.4f}"
+                    )
+
+                    if best_score >= threshold:
+
+                        st.success(
+                            f"Identity verified: {best_name}"
+                        )
+
+                    else:
+
+                        st.error(
+                            "Identity not verified."
+                        )
+
+            except Exception as e:
+
+                st.error(
+                    f"Verification failed: {str(e)}"
+                )
+
+
+# -----------------------------
+# FOOTER
+# -----------------------------
+
+st.divider()
+
+st.caption(
+    "MaskAware | Face Verification MVP"
+)
