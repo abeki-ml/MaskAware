@@ -1,6 +1,8 @@
 # 🔐 MaskAware
 ### AI-Powered Face Verification
 
+**🌐 Live demo:** [maskaware1234.streamlit.app](https://maskaware1234.streamlit.app/)
+
 MaskAware is a face verification application built with Python and Artificial Intelligence. It allows users to register their facial information and verify their identity using a camera.
 
 The project explores face verification in situations where users may or may not be wearing a face mask.
@@ -120,7 +122,7 @@ This project is an experimental MVP and should not be used as the sole basis for
 
 ## 👩‍💻 Project Status
 
-Currently under development.
+Deployed on Streamlit Community Cloud ([live demo](https://maskaware1234.streamlit.app/)) and still under active development.
 
 ---
 
